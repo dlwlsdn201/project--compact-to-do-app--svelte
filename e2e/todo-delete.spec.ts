@@ -11,12 +11,20 @@ test('게스트 할 일 삭제는 화면 안에서 확인하고 취소 또는 �
 
 	await page.getByRole('button', { name: 'Delete todo' }).click();
 	await expect(page.getByRole('alertdialog', { name: '할 일 삭제 확인' })).toBeVisible();
+	await expect(page.getByRole('button', { name: '할 일 미리보기: 삭제 흐름 확인', exact: true })).toBeDisabled();
 	await expect.poll(async () => (await page.getByRole('alertdialog').boundingBox())?.width ?? 0).toBeGreaterThan(300);
 	await page.getByRole('button', { name: '취소' }).click();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(page.getByRole('alertdialog')).toHaveCount(0);
+	await page.getByRole('button', { name: '할 일 미리보기: 삭제 흐름 확인', exact: true }).click();
+	await expect(page.getByRole('dialog')).toBeVisible();
+	await page.getByRole('button', { name: '닫기', exact: true }).click();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
 	await expect(page.getByText('삭제 흐름 확인')).toBeVisible();
 
 	await page.getByRole('button', { name: 'Delete todo' }).click();
 	await page.getByRole('button', { name: '삭제 확정' }).click();
+	await expect(page.getByRole('dialog')).toHaveCount(0);
 	await expect(page.getByText('삭제 흐름 확인')).toHaveCount(0);
 	await expect.poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem('guest_todos') ?? '[]').length)).toBe(0);
 });

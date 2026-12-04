@@ -104,6 +104,7 @@
 		<Dialog.Trigger
 			type="button"
 			class="absolute inset-0 rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+			disabled={isDeleteConfirmOpen}
 			aria-label={`할 일 미리보기: ${todo.title}`}
 		/>
 		<TodoPreviewModal {todo} />
@@ -194,7 +195,7 @@
 		</div>
 	</div>
 	{#if isDeleteConfirmOpen}
-		<div role="alertdialog" aria-label="할 일 삭제 확인" class="basis-full w-full rounded-md border border-destructive/40 bg-card p-3 text-sm">
+		<div role="alertdialog" aria-label="할 일 삭제 확인" class="relative z-10 basis-full w-full rounded-md border border-destructive/40 bg-card p-3 text-sm">
 			<p>정말로 이 할 일을 삭제하시겠습니까?</p>
 			{#if hasDeleteError}<p role="alert" class="mt-2 text-destructive">삭제하지 못했습니다. 다시 시도해 주세요.</p>{/if}
 			<div class="mt-3 flex justify-end gap-2">
