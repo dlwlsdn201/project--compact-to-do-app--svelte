@@ -22,8 +22,11 @@ describe('currentReleaseNotes', () => {
 		expect(currentReleaseNotes.updatedAt.trim()).not.toBe('');
 	});
 
-	it('신규 기능 항목의 요약이 비어 있지 않다', () => {
-		expect(currentReleaseNotes.features.length).toBeGreaterThan(0);
+	it('신규 기능 또는 수정 사항이 있고 각 항목이 비어 있지 않다', () => {
+		expect(currentReleaseNotes.features.length + currentReleaseNotes.fixes.length).toBeGreaterThan(0);
+		for (const fix of currentReleaseNotes.fixes) {
+			expect(fix.trim()).not.toBe('');
+		}
 		for (const feature of currentReleaseNotes.features) {
 			expect(feature.summary.trim()).not.toBe('');
 		}
