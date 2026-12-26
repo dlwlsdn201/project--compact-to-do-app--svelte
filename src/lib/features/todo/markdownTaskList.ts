@@ -9,6 +9,12 @@ const BLOCKQUOTE_PREFIX_PATTERN = /^(?: {0,3}>[\t ]?)+/;
 const FENCE_PATTERN = /^ {0,3}(`{3,}|~{3,})/;
 const TASK_CHECKBOX_PATTERN = /<input type="checkbox" disabled=""( checked="")? \/>/g;
 
+// micromark에서 생성한 항목 중 하위 목록과 별도 블록은 취소선에서 제외한다.
+const TASK_WITH_LABEL = new RegExp(
+	TASK_CHECKBOX_PATTERN.source + String.raw`([\s\S]*?)(?=<\/(?:li|p)>|<(?:ol|ul|blockquote|pre|hr|h[1-6])\b|$)`,
+	'g'
+);
+
 /**
  * 코드 영역을 제외한 체크리스트 줄의 인덱스와 원문 위치를 반환한다.
  * @returns 체크리스트 항목이 나타나는 줄의 인덱스
@@ -43,26 +49,35 @@ const getTaskLineIndices = (markdown: string): number[] => {
 	return taskLineIndices;
 };
 
+const parseMarkdown = (markdown: string) => micromark(markdown, {
+	allowDangerousHtml: false,
+	allowDangerousProtocol: false,
+	extensions: [gfmTaskListItem()],
+	htmlExtensions: [gfmTaskListItemHtml()]
+});
+
+/** @returns 미리보기와 동일한 GFM 항목의 완료 수와 전체 수 */
+export const getTaskProgress = (content: string | null) => {
+	if (!content?.includes('[')) return null;
+	const tasks = [...parseMarkdown(content).matchAll(TASK_CHECKBOX_PATTERN)];
+	return tasks.length ? { done: tasks.filter((task) => task[1]).length, total: tasks.length } : null;
+};
+
 /**
  * GFM 체크리스트를 클릭 가능한 입력으로 렌더링한다.
  * @returns 안전하게 렌더링된 마크다운 HTML
  */
 export const renderMarkdownTaskList = (markdown: string, isSaving: boolean): string => {
 	let taskIndex = 0;
-	const html = micromark(markdown, {
-		allowDangerousHtml: false,
-		allowDangerousProtocol: false,
-		extensions: [gfmTaskListItem()],
-		htmlExtensions: [gfmTaskListItemHtml()]
-	});
-
-	return html.replace(TASK_CHECKBOX_PATTERN, (_match, checkedAttribute: string | undefined) => {
+	const html = parseMarkdown(markdown);
+	return html.replace(TASK_WITH_LABEL, (_match, checkedAttribute: string | undefined, label: string) => {
 		const currentTaskIndex = taskIndex;
 		taskIndex += 1;
 		const state = checkedAttribute ? '완료' : '미완료';
 		const disabledAttribute = isSaving ? ' disabled=""' : '';
 
-		return `<input type="checkbox"${checkedAttribute ?? ''} data-task-index="${currentTaskIndex}" aria-label="체크 항목 ${currentTaskIndex + 1}, ${state}" class="mr-2 size-4 cursor-pointer align-middle accent-primary disabled:cursor-wait"${disabledAttribute} />`;
+		const checkbox = `<input type="checkbox"${checkedAttribute ?? ''} data-task-index="${currentTaskIndex}" aria-label="체크 항목 ${currentTaskIndex + 1}, ${state}" class="mr-2 size-4 cursor-pointer align-middle accent-primary disabled:cursor-wait"${disabledAttribute} />`;
+		return checkbox + (checkedAttribute ? `<s class="text-muted-foreground">${label}</s>` : label);
 	});
 };
 

@@ -8,6 +8,7 @@
 	import { onMount } from 'svelte';
 	import Header from '$lib/components/ui/Header.svelte';
 	import TodoSkeleton from '$lib/components/ui/TodoSkeleton.svelte';
+	import MoveToast from '$lib/components/ui/MoveToast.svelte';
 	import BottomNav from '$lib/components/ui/BottomNav.svelte';
 	import Intro from '$lib/components/ui/Intro.svelte';
 
@@ -65,6 +66,7 @@
 			<main class="flex-1 w-full max-w-2xl px-4 py-4 md:py-8">
 				{@render children()}
 			</main>
+			<MoveToast />
 			<BottomNav />
 		</div>
 	{/if}

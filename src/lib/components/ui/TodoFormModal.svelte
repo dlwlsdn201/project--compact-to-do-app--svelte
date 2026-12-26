@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { DEFAULT_PRIORITY, TITLE_LIMIT } from '$lib/features/todo/daily';
 	import { slide } from 'svelte/transition';
 	import type { Priority, Todo } from '$lib/types/todo';
 	import { useCreateTodo, useUpdateTodo } from '$lib/features/todo/todoQueries';
@@ -8,16 +9,21 @@
 	import { X } from 'lucide-svelte';
 	// Simple Zod integration
 	import { z } from 'zod';
+	import { getTaskProgress, renderMarkdownTaskList, updateMarkdownTaskItem } from '$lib/features/todo/markdownTaskList';
 	import { marked } from 'marked';
 	import DOMPurify from 'dompurify';
 
 	const CONTENT_MIN_HEIGHT_PX = 160;
-	const previewMarkdown = (source: string): string => DOMPurify.sanitize(marked.parse(source, { async: false, breaks: true }) as string);
+	const previewMarkdown = (source: string): string => getTaskProgress(source)
+		? renderMarkdownTaskList(source, false)
+		: DOMPurify.sanitize(marked.parse(source, { async: false, breaks: true }) as string);
 
-	let { isOpen = $bindable(false), editingTodo = null, defaultDate = new Date().toISOString() } = $props<{
+	let { isOpen = $bindable(false), editingTodo = null, initialTitle = '', onCreated, defaultDate = new Date().toISOString() } = $props<{
 		isOpen: boolean;
 		editingTodo?: Todo | null;
 		defaultDate?: string;
+		initialTitle?: string;
+		onCreated?: () => void;
 	}>();
 
 	const createTodo = useCreateTodo();
@@ -25,7 +31,7 @@
 
 	let title = $state('');
 	let content = $state('');
-	let priority = $state<Priority>('low');
+	let priority = $state<Priority>(DEFAULT_PRIORITY);
 	let dueTime = $state('');
 	let error = $state<string | null>(null);
 	let isPreview = $state(false);
@@ -38,9 +44,9 @@
 				priority = editingTodo.priority as Priority;
 				dueTime = normalizeDueTime(editingTodo.due_time) ?? '';
 			} else {
-				title = '';
+				title = initialTitle;
 				content = '';
-				priority = 'low';
+				priority = DEFAULT_PRIORITY;
 				dueTime = '';
 			}
 			error = null;
@@ -48,8 +54,16 @@
 		}
 	});
 
+	/** @returns 저장 전 초안만 변경해 닫기 동작으로 취소할 수 있게 한다. */
+	const handleTaskChange = ({ target }: Event) => {
+		if (!(target instanceof HTMLInputElement) || target.type !== 'checkbox') return;
+		const next = updateMarkdownTaskItem(content, Number(target.dataset.taskIndex), target.checked);
+		if (next !== null) content = next;
+		else target.checked = !target.checked;
+	};
+
 	const schema = z.object({
-		title: z.string().min(1, '제목을 입력해주세요.').max(70, '제목은 70자를 넘을 수 없습니다.'),
+		title: z.string().min(1, '제목을 입력해주세요.').max(TITLE_LIMIT, `제목은 ${TITLE_LIMIT}자를 넘을 수 없습니다.`),
 		content: z.string().optional(),
 		priority: z.enum(['low', 'medium', 'high'])
 	});
@@ -103,6 +117,7 @@
 				{
 					onSuccess: () => {
 						isOpen = false;
+						onCreated?.();
 					}
 				}
 			);
@@ -154,19 +169,19 @@
 							bind:value={title}
 							class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 pr-14 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
 							placeholder="무엇을 해야 하나요?"
-							maxlength={70}
+							maxlength={TITLE_LIMIT}
 							oninput={(e) => {
 								const el = e.currentTarget as HTMLInputElement;
-								if (el.value.length > 70) {
-									el.value = el.value.slice(0, 70);
+								if (el.value.length > TITLE_LIMIT) {
+									el.value = el.value.slice(0, TITLE_LIMIT);
 									title = el.value;
 								}
 							}}
 							required
 							autofocus
 						/>
-						<span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs pointer-events-none {title.length >= 70 ? 'text-red-500' : 'text-muted-foreground'}">
-							{title.length}/70
+						<span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs pointer-events-none {title.length >= TITLE_LIMIT ? 'text-red-500' : 'text-muted-foreground'}">
+							{title.length}/{TITLE_LIMIT}
 						</span>
 					</div>
 				</div>
@@ -180,7 +195,7 @@
 						</div>
 					</div>
 					{#if isPreview}
-						<div data-testid="markdown-preview" aria-label="상세 내용 미리보기" style:height="{CONTENT_MIN_HEIGHT_PX}px" class="markdown-preview w-full overflow-y-auto rounded-md border border-input bg-background px-3 py-2 text-sm break-words">
+						<div onchange={handleTaskChange} data-testid="markdown-preview" aria-label="상세 내용 미리보기" style:height="{CONTENT_MIN_HEIGHT_PX}px" class="markdown-preview w-full overflow-y-auto rounded-md border border-input bg-background px-3 py-2 text-sm break-words">
 							{#if content.trim()}{@html previewMarkdown(content)}{:else}<span class="text-muted-foreground">미리볼 내용이 없습니다.</span>{/if}
 						</div>
 					{:else}

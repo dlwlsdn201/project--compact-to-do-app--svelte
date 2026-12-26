@@ -104,11 +104,11 @@ describe('TodoItem', () => {
 			await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('삭제하지 못했습니다'));
 			expect(screen.getByRole('alertdialog')).toBeInTheDocument();
 		});
-		it('체크박스 버튼 클릭 시 updateTodo.mutate가 is_completed 반전 값으로 호출된다', async () => {
+		it('체크박스 버튼 클릭 시 updateTodo.mutateAsync가 is_completed 반전 값으로 호출된다', async () => {
 			const { getByRole } = render(TodoItem, { props: { todo: baseTodo } });
 			const checkbox = getByRole('button', { name: /toggle completion/i });
 			await fireEvent.click(checkbox);
-			expect(mockUpdateMutate).toHaveBeenCalledWith(
+			expect(mockUpdateMutateAsync).toHaveBeenCalledWith(
 				expect.objectContaining({
 					id: 'todo-1',
 					updates: { is_completed: true }
@@ -121,7 +121,7 @@ describe('TodoItem', () => {
 			const { getByRole } = render(TodoItem, { props: { todo: completedTodo } });
 			const checkbox = getByRole('button', { name: /toggle completion/i });
 			await fireEvent.click(checkbox);
-			expect(mockUpdateMutate).toHaveBeenCalledWith(
+			expect(mockUpdateMutateAsync).toHaveBeenCalledWith(
 				expect.objectContaining({ updates: { is_completed: false } })
 			);
 		});
@@ -240,14 +240,14 @@ describe('TodoItem', () => {
 			render(TodoItem, { props: { todo: baseTodo, moveTo: 'tomorrow' } });
 			expect(screen.queryByRole('button', { name: '오늘 하기' })).not.toBeInTheDocument();
 			await fireEvent.click(screen.getByRole('button', { name: '내일 하기' }));
-			expect(isTomorrow(mockUpdateMutate.mock.calls[0][0].updates.due_date)).toBe(true);
+			expect(isTomorrow(mockUpdateMutateAsync.mock.calls[0][0].updates.due_date)).toBe(true);
 		});
 
 		it('내일 카드의 미완료 항목은 오늘 하기만 표시하고 날짜를 오늘로 변경한다', async () => {
 			render(TodoItem, { props: { todo: baseTodo, moveTo: 'today' } });
 			expect(screen.queryByRole('button', { name: '내일 하기' })).not.toBeInTheDocument();
 			await fireEvent.click(screen.getByRole('button', { name: '오늘 하기' }));
-			expect(isToday(mockUpdateMutate.mock.calls[0][0].updates.due_date)).toBe(true);
+			expect(isToday(mockUpdateMutateAsync.mock.calls[0][0].updates.due_date)).toBe(true);
 		});
 
 		it('완료된 항목에는 이동 버튼을 표시하지 않는다', () => {

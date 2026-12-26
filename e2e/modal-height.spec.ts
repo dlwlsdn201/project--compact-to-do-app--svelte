@@ -10,7 +10,7 @@ test.describe('할 일 입력 Modal 기본 높이', () => {
 		await enterGuestMode(page);
 		await openCreateModal(page);
 
-		const panel = page.locator('form').locator('..');
+		const panel = page.locator('form').filter({ has: page.locator('#title') }).locator('..');
 		// 슬라이드 트랜지션이 끝난 뒤 측정한다.
 		await expect
 			.poll(async () => (await panel.boundingBox())?.height ?? 0, { timeout: 5_000 })
@@ -27,7 +27,7 @@ test.describe('할 일 입력 Modal 기본 높이', () => {
 		await page.getByRole('button', { name: 'Edit todo' }).click();
 		await page.getByRole('heading', { name: '할 일 수정' }).waitFor();
 
-		const panel = page.locator('form').locator('..');
+		const panel = page.locator('form').filter({ has: page.locator('#title') }).locator('..');
 		await expect
 			.poll(async () => (await panel.boundingBox())?.height ?? 0, { timeout: 5_000 })
 			.toBeGreaterThanOrEqual(EXPECTED_MIN_HEIGHT);
@@ -38,7 +38,7 @@ test.describe('할 일 입력 Modal 기본 높이', () => {
 		await enterGuestMode(page);
 		await openCreateModal(page);
 
-		const panel = page.locator('form').locator('..');
+		const panel = page.locator('form').filter({ has: page.locator('#title') }).locator('..');
 		await expect(panel).toBeVisible();
 
 		const box = await panel.boundingBox();

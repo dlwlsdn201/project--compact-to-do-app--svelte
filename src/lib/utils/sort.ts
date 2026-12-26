@@ -1,6 +1,10 @@
+import { getDueDateTime } from './date';
 import type { Priority, Todo } from '$lib/types/todo';
 
-export type SortOrder = 'priority-desc' | 'priority-asc';
+export type SortOrder = 'priority-desc' | 'priority-asc' | 'deadline';
+
+const dueTimestamp = (todo: Todo) =>
+	getDueDateTime(todo.due_date, todo.due_time)?.getTime() ?? Infinity;
 
 function getPriorityValue(priority: Priority): number {
 	switch (priority) {
@@ -13,6 +17,11 @@ function getPriorityValue(priority: Priority): number {
 
 export function sortTodos(todos: Todo[], order: SortOrder = 'priority-desc'): Todo[] {
 	return [...todos].sort((a, b) => {
+		if (order === 'deadline') {
+			const first = dueTimestamp(a);
+			const second = dueTimestamp(b);
+			return first === second ? 0 : first - second;
+		}
 		const valA = getPriorityValue(a.priority);
 		const valB = getPriorityValue(b.priority);
 		
