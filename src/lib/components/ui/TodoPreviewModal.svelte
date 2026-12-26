@@ -26,16 +26,18 @@
 
 <script lang="ts">
 	import { Dialog } from 'bits-ui';
+	import { getTaskProgress } from '$lib/features/todo/markdownTaskList';
 	import { X } from 'lucide-svelte';
 	import { getTodoPriorityStyle } from '$lib/features/todo/todoPriority';
 	import { useUpdateTodo } from '$lib/features/todo/todoQueries';
 	import { renderMarkdownTaskList, updateMarkdownTaskItem } from '$lib/features/todo/markdownTaskList';
 	import type { Todo } from '$lib/types/todo';
 
-	const { todo }: { todo: Todo } = $props();
+	const { todo, onComplete }: { todo: Todo; onComplete: () => void } = $props();
 	const updateTodo = useUpdateTodo();
 	let isSavingTask = $state(false);
 	let hasTaskSaveError = $state(false);
+	const tasks = $derived(getTaskProgress(todo.content));
 	const dueDateLabel = $derived(formatDueDate(todo.due_date));
 	const priority = $derived(getTodoPriorityStyle(todo.priority));
 	const markdownHtml = $derived(
@@ -117,7 +119,13 @@
 						<!-- micromark가 원문 HTML을 이스케이프하고 위험한 링크 프로토콜을 제거한다. -->
 						{@html markdownHtml}
 					</div>
-					<p class="sr-only" aria-live="polite" aria-atomic="true">
+					{#if tasks && tasks.done === tasks.total && !todo.is_completed && !isSavingTask}
+						<button class="rounded-lg bg-primary px-3 py-2 text-sm text-primary-foreground" disabled={updateTodo.isPending}
+							onclick={onComplete}>
+							할 일도 완료하기
+						</button>
+					{/if}
+					<p class={hasTaskSaveError ? 'text-sm text-destructive' : 'sr-only'} aria-live="polite" aria-atomic="true">
 						{#if isSavingTask}
 							체크 항목을 저장하고 있습니다.
 						{:else if hasTaskSaveError}

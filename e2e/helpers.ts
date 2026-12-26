@@ -20,6 +20,6 @@ export async function enterGuestMode(page: Page) {
 
 /** 신규 할 일 등록 모달을 연다. */
 export async function openCreateModal(page: Page) {
-	await page.getByRole('button', { name: 'Add Todo' }).click();
+	await page.getByRole('button', { name: '자세히 등록' }).click();
 	await page.getByRole('heading', { name: '새 할 일 추가' }).waitFor();
 }

@@ -5,13 +5,16 @@
 	import { Dialog } from 'bits-ui';
 	import { Trash2, Pencil, Clock } from 'lucide-svelte';
 	import TodoPreviewModal from '$lib/components/ui/TodoPreviewModal.svelte';
-	import { formatDueTime, isOverdue } from '$lib/utils/date';
+	import { deadline, minuteClock, moveNotice } from '$lib/features/todo/daily';
+	import { getTaskProgress } from '$lib/features/todo/markdownTaskList';
+	import { formatDueTime, getTomorrowDateString } from '$lib/utils/date';
 
-	let { todo, showDate = false, isHistoryArea = false, moveTo, onEdit }: {
+	let { todo, showDate = false, isHistoryArea = false, moveTo, onCompleted, onEdit }: {
 		todo: Todo;
 		showDate?: boolean;
 		isHistoryArea?: boolean;
 		moveTo?: 'today' | 'tomorrow';
+		onCompleted?: () => void;
 		onEdit?: (todo: Todo) => void;
 	} = $props();
 
@@ -21,12 +24,19 @@
 	let isDeleting = $state(false);
 	let hasDeleteError = $state(false);
 
-	function toggleCompletion() {
-		updateTodo.mutate({
-			id: todo.id,
-			updates: { is_completed: !todo.is_completed }
-		} as any);
-	}
+	/** @returns 낙관적 갱신이 아닌 저장 성공 시점에만 축하 효과를 요청한다. */
+	const toggleCompletion = async () => {
+		const isCompleted = !todo.is_completed;
+		const notify = onCompleted;
+		try {
+			const saved = await updateTodo.mutateAsync({
+				id: todo.id, updates: { is_completed: isCompleted }
+			});
+			if (isCompleted && saved?.is_completed) notify?.();
+		} catch {
+			moveNotice.set('완료 상태를 저장하지 못했어요.');
+		}
+	};
 
 	/** @returns 삭제 확인을 표시한다. */
 	const handleDelete = (): void => {
@@ -48,26 +58,21 @@
 		}
 	};
 
-	function restoreToToday() {
-		updateTodo.mutate({
-			id: todo.id,
-			updates: { due_date: new Date().toISOString() }
-		} as any);
-	}
+	const handleMove = async (destination: 'today' | 'tomorrow') => {
+		const notice = { id: todo.id, original: todo.due_date, destination };
+		const due_date = destination === 'today' ? new Date().toISOString() : getTomorrowDateString();
+		moveNotice.set(null);
+		try {
+			await updateTodo.mutateAsync({ id: notice.id, updates: { due_date } });
+			moveNotice.set(notice);
+		} catch {
+			moveNotice.set('할 일을 옮기지 못했어요.');
+		}
+	};
 
-	function restoreToTomorrow() {
-		const tomorrow = new Date();
-		tomorrow.setDate(tomorrow.getDate() + 1);
-		updateTodo.mutate({
-			id: todo.id,
-			updates: { due_date: tomorrow.toISOString() }
-		} as any);
-	}
-
-	let dueTimeLabel = $derived(formatDueTime(todo.due_time));
-	/** 마감 시각이 지났고 아직 완료되지 않은 항목만 경고로 강조한다. */
-	let isDueTimePassed = $derived(!todo.is_completed && isOverdue(todo.due_date, todo.due_time));
-
+	const dueTimeLabel = $derived(formatDueTime(todo.due_time));
+	const timing = $derived(dueTimeLabel && !isHistoryArea ? deadline(todo, $minuteClock) : null);
+	const tasks = $derived(getTaskProgress(todo.content));
 	const priority = $derived(getTodoPriorityStyle(todo.priority));
 </script>
 
@@ -107,7 +112,7 @@
 			disabled={isDeleteConfirmOpen}
 			aria-label={`할 일 미리보기: ${todo.title}`}
 		/>
-		<TodoPreviewModal {todo} />
+		<TodoPreviewModal {todo} onComplete={toggleCompletion} />
 	</Dialog.Root>
 
 	<div class="flex-1 min-w-0 flex flex-col gap-1">
@@ -120,13 +125,18 @@
 			</h3>
 		</div>
 		
-		{#if todo.content}
+		{#if tasks}
+			<div class="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+				<span class="shrink-0 tabular-nums">체크리스트 {tasks.done}/{tasks.total}</span>
+				<progress class="h-1.5 min-w-0 max-w-24 flex-1 overflow-hidden rounded-full accent-foreground" aria-label="체크리스트 진행률" value={tasks.done} max={tasks.total}></progress>
+			</div>
+		{:else if todo.content}
 			<p class="text-xs text-muted-foreground line-clamp-2 break-words mt-0.5 {todo.is_completed ? 'opacity-60' : ''}">
 				{todo.content}
 			</p>
 		{/if}
 		
-		<div class="flex items-center gap-2 mt-1.5">
+		<div class="flex flex-wrap items-center gap-2 mt-1.5">
 			{#if showDate}
 				<div class="text-[10px] text-muted-foreground font-medium">
 					{new Date(todo.created_at).toLocaleDateString('ko-KR')}
@@ -136,13 +146,15 @@
 				<span
 					data-testid="due-time-badge"
 					class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-[4px]
-					{isDueTimePassed
+					{timing?.state === 'late' || (isHistoryArea && !todo.is_completed)
 						? 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400'
-						: 'bg-muted text-muted-foreground'}
+						: timing?.state === 'soon'
+							? 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/40 dark:text-yellow-400'
+							: 'bg-muted text-muted-foreground'}
 					{todo.is_completed ? 'opacity-60' : ''}"
 				>
 					<Clock class="w-3 h-3" />
-					{dueTimeLabel}{isDueTimePassed ? ' 마감' : ''}
+					{dueTimeLabel}{timing ? ` · ${timing.label}` : isHistoryArea && !todo.is_completed ? ' 마감' : ''}
 				</span>
 			{/if}
 			<span class="text-[10px] font-bold px-2 py-0.5 rounded-[4px] {priority.badgeClass} {priority.textClass}">
@@ -157,7 +169,7 @@
 				{#if isHistoryArea || moveTo === 'today'}
 				<button
 					class="relative z-10 px-2 py-1 bg-yellow-100 text-yellow-800 text-[10px] rounded hover:bg-yellow-200 transition-colors dark:bg-yellow-900/40 dark:text-yellow-400 font-medium border border-yellow-200 dark:border-yellow-800 whitespace-nowrap"
-					onclick={restoreToToday}
+					onclick={() => handleMove('today')}
 				>
 					오늘 하기
 				</button>
@@ -165,7 +177,7 @@
 				{#if isHistoryArea || moveTo === 'tomorrow'}
 				<button
 					class="relative z-10 px-2 py-1 bg-blue-100 text-blue-800 text-[10px] rounded hover:bg-blue-200 transition-colors dark:bg-blue-900/40 dark:text-blue-400 font-medium border border-blue-200 dark:border-blue-800 whitespace-nowrap"
-					onclick={restoreToTomorrow}
+					onclick={() => handleMove('tomorrow')}
 				>
 					내일 하기
 				</button>
