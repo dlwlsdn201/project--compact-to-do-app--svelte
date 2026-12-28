@@ -23,3 +23,10 @@ export async function openCreateModal(page: Page) {
 	await page.getByRole('button', { name: '자세히 등록' }).click();
 	await page.getByRole('heading', { name: '새 할 일 추가' }).waitFor();
 }
+
+export const selectTime = async (page: Page, hour: string, minute: string) => {
+	await page.locator('#due-time').click();
+	await page.getByRole('combobox', { name: '시', exact: true }).selectOption(hour);
+	await page.getByRole('combobox', { name: '분', exact: true }).selectOption(minute);
+	await page.getByRole('button', { name: '적용', exact: true }).click();
+};

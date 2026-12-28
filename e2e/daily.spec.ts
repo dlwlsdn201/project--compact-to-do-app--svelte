@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { enterGuestMode, openCreateModal } from './helpers';
+import { enterGuestMode, openCreateModal, selectTime } from './helpers';
 
 test('모바일에서 연속 등록, 날짜 이동 취소, 하루 완료를 확인한다', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
@@ -37,7 +37,7 @@ test('체크리스트와 마감 임박순을 확인하고 상위 완료를 선�
 	await openCreateModal(page);
 	await page.locator('#title').fill('장보기');
 	await page.locator('#content').fill('- [x] 우유\n- [ ] 달걀');
-	await page.locator('#due-time').fill('18:30');
+	await selectTime(page, '18', '30');
 	await page.getByText('저장하기').click();
 	await page.getByLabel('정렬').selectOption('deadline');
 	await expect(page.getByRole('heading', { level: 3 }).first()).toHaveText('장보기');

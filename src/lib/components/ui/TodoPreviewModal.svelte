@@ -4,27 +4,16 @@
 		dateStyle: 'medium',
 		timeZone: 'UTC'
 	});
-	const DATE_TIME_FORMATTER = new Intl.DateTimeFormat('ko-KR', {
-		dateStyle: 'medium',
-		timeStyle: 'short',
-		hourCycle: 'h23'
-	});
-
-	/**
-	 * 저장된 마감값의 정밀도에 맞춰 날짜와 시각을 표시한다.
-	 * @returns 날짜 또는 현지 날짜와 시각. 마감값이 없거나 유효하지 않으면 null.
-	 */
 	const formatDueDate = (dueDate: string | null): string | null => {
 		if (!dueDate) return null;
 		const date = new Date(dueDate);
 		if (Number.isNaN(date.getTime())) return null;
-
-		const formatter = DATE_ONLY_PATTERN.test(dueDate) ? DATE_FORMATTER : DATE_TIME_FORMATTER;
-		return formatter.format(date);
+		return DATE_ONLY_PATTERN.test(dueDate) ? DATE_FORMATTER.format(date) : date.toLocaleDateString('ko-KR', { dateStyle: 'medium' });
 	};
 </script>
 
 <script lang="ts">
+	import { formatDueTime, normalizeDueTime } from '$lib/utils/date';
 	import { Dialog } from 'bits-ui';
 	import { getTaskProgress } from '$lib/features/todo/markdownTaskList';
 	import { X } from 'lucide-svelte';
@@ -38,6 +27,7 @@
 	let isSavingTask = $state(false);
 	let hasTaskSaveError = $state(false);
 	const tasks = $derived(getTaskProgress(todo.content));
+	const dueTime = $derived(normalizeDueTime(todo.due_time));
 	const dueDateLabel = $derived(formatDueDate(todo.due_date));
 	const priority = $derived(getTodoPriorityStyle(todo.priority));
 	const markdownHtml = $derived(
@@ -93,6 +83,7 @@
 					<dd class="font-medium tabular-nums">
 						{#if dueDateLabel && todo.due_date}
 							<time datetime={todo.due_date}>{dueDateLabel}</time>
+							{#if dueTime} <time datetime={dueTime}>{formatDueTime(dueTime)}</time>{/if}
 						{:else}
 							미설정
 						{/if}

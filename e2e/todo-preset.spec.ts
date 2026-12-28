@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { enterGuestMode, openCreateModal } from './helpers';
+import { enterGuestMode, openCreateModal, selectTime } from './helpers';
 
 /** #12 — 할 일 프리셋(템플릿) 기능 */
 test.describe('할 일 프리셋', () => {
@@ -72,7 +72,7 @@ test.describe('할 일 프리셋', () => {
 		await page.getByTestId('preset-chip').click();
 
 		await page.getByPlaceholder('무엇을 해야 하나요?').fill(`${PRESET_TITLE} (9월 1주차)`);
-		await page.locator('#due-time').fill('17:00');
+		await selectTime(page, '17', '00');
 		await page.getByRole('button', { name: '저장하기' }).click();
 
 		await expect(page.getByText(`${PRESET_TITLE} (9월 1주차)`)).toBeVisible();
