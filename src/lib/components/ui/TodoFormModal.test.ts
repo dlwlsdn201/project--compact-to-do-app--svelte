@@ -219,9 +219,10 @@ describe('TodoFormModal', () => {
 			await fireEvent.input(screen.getByLabelText('* 제목'), {
 				target: { value: '마감 있는 할 일' }
 			});
-			await fireEvent.input(container.querySelector('#due-time')!, {
-				target: { value: '18:30' }
-			});
+			await fireEvent.click(container.querySelector('#due-time')!);
+			await fireEvent.change(await screen.findByLabelText('시'), { target: { value: '18' } });
+			await fireEvent.change(screen.getByLabelText('분'), { target: { value: '30' } });
+			await fireEvent.click(screen.getByRole('button', { name: '적용' }));
 			await fireEvent.submit(document.querySelector('form')!);
 
 			expect(mockCreateMutate).toHaveBeenCalledWith(
@@ -248,7 +249,7 @@ describe('TodoFormModal', () => {
 				props: { isOpen: true, editingTodo: { ...editingTodo, due_time: '18:30:00' } }
 			});
 			await tick();
-			expect((container.querySelector('#due-time') as HTMLInputElement).value).toBe('18:30');
+			expect(container.querySelector('#due-time')).toHaveTextContent('18:30');
 		});
 
 		it('수정 모드에서 제출하면 due_time이 updates에 포함된다', async () => {

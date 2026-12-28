@@ -6,13 +6,16 @@
 	import { normalizeDueTime } from '$lib/utils/date';
 	import TodoPresetSelector from './TodoPresetSelector.svelte';
 	import type { TodoPreset } from '$lib/types/preset';
-	import { X } from 'lucide-svelte';
+	import { Popover } from 'bits-ui';
+	import { Clock, X } from 'lucide-svelte';
 	// Simple Zod integration
 	import { z } from 'zod';
 	import { getTaskProgress, renderMarkdownTaskList, updateMarkdownTaskItem } from '$lib/features/todo/markdownTaskList';
 	import { marked } from 'marked';
 	import DOMPurify from 'dompurify';
 
+	const HOURS = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'));
+	const MINUTES = Array.from({ length: 60 }, (_, minute) => String(minute).padStart(2, '0'));
 	const CONTENT_MIN_HEIGHT_PX = 160;
 	const previewMarkdown = (source: string): string => getTaskProgress(source)
 		? renderMarkdownTaskList(source, false)
@@ -33,11 +36,28 @@
 	let content = $state('');
 	let priority = $state<Priority>(DEFAULT_PRIORITY);
 	let dueTime = $state('');
+	let pickerOpen = $state(false);
+	let hour = $state('');
+	let minute = $state('');
+
+	/** @returns 적용하기 전까지 기존 마감 시각을 유지한다. */
+	const handlePickerChange = (open: boolean) => {
+		if (open) {
+			const now = new Date();
+			[hour, minute] = dueTime ? dueTime.split(':') : [HOURS[now.getHours()], MINUTES[now.getMinutes()]];
+		}
+	};
+
+	const handleApplyTime = () => {
+		dueTime = `${hour}:${minute}`;
+		pickerOpen = false;
+	};
 	let error = $state<string | null>(null);
 	let isPreview = $state(false);
 
 	$effect(() => {
 		if (isOpen) {
+			pickerOpen = false;
 			if (editingTodo) {
 				title = editingTodo.title;
 				content = editingTodo.content || '';
@@ -214,12 +234,32 @@
 						마감 시각 <span class="text-xs font-normal text-muted-foreground">(선택)</span>
 					</label>
 					<div class="flex items-center gap-2">
-						<input
-							id="due-time"
-							type="time"
-							bind:value={dueTime}
-							class="flex h-10 flex-1 rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-						/>
+						<Popover.Root bind:open={pickerOpen} onOpenChange={handlePickerChange}>
+							<Popover.Trigger id="due-time" type="button"
+								class="flex h-10 flex-1 items-center justify-between rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring">
+								<span class:text-muted-foreground={!dueTime}>{dueTime || '시각 선택'}</span>
+								<Clock class="size-4 text-muted-foreground" aria-hidden="true" />
+							</Popover.Trigger>
+							<Popover.Content aria-label="마감 시각 선택" sideOffset={6} collisionPadding={12}
+								class="z-[101] w-60 rounded-xl border bg-card p-3 text-card-foreground shadow-lg">
+								<div class="flex items-center gap-2">
+									<label class="flex flex-1 items-center gap-1 text-sm">
+										<select bind:value={hour} class="h-10 flex-1 rounded-md border border-input bg-background px-2">
+											{#each HOURS as value}<option {value}>{value}</option>{/each}
+										</select>시
+									</label>
+									<label class="flex flex-1 items-center gap-1 text-sm">
+										<select bind:value={minute} class="h-10 flex-1 rounded-md border border-input bg-background px-2">
+											{#each MINUTES as value}<option {value}>{value}</option>{/each}
+										</select>분
+									</label>
+								</div>
+								<div class="mt-3 flex justify-end gap-2 text-sm">
+									<Popover.Close type="button" class="rounded-md px-3 py-2 hover:bg-muted">취소</Popover.Close>
+									<button type="button" onclick={handleApplyTime} class="rounded-md bg-primary px-3 py-2 text-primary-foreground">적용</button>
+								</div>
+							</Popover.Content>
+						</Popover.Root>
 						{#if dueTime}
 							<button
 								type="button"
